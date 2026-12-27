@@ -2,6 +2,12 @@ name: Laravel CD
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Laravel CI"]
+    types:
+      - completed
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -12,6 +18,12 @@ concurrency:
 
 jobs:
   deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.head_repository.full_name == github.repository
+      )
     name: Deploy to AWS Lightsail
     runs-on: ubuntu-latest
     environment: production
@@ -19,6 +31,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
     
       - name: Install Composer dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
